@@ -16,10 +16,7 @@ impl Canvas {
         T: Segment,
         I: IntoIterator<Item = T>,
     {
-        let image = lines
-            .into_iter()
-            .map(|line| line.line())
-            .fold(Self::document(), Document::add);
+        let image = lines.into_iter().map(T::line).fold(Self::document(), Document::add);
         svg::save("tree.svg", &image).map_err(std::io::Error::other)
     }
 
