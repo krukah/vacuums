@@ -79,7 +79,6 @@ impl Expression {
     }
 
     /// calculate the expectation value recursively
-    #[must_use]
     pub fn expectation(self) -> Natural {
         if self.is_empty()
             || self.is_balanced().not()
@@ -99,12 +98,10 @@ impl Expression {
     }
 
     /// read the length
-    #[must_use]
     pub fn size(&self) -> usize {
         self.size
     }
     /// read the bits
-    #[must_use]
     pub fn bits(&self) -> u64 {
         self.bits
     }

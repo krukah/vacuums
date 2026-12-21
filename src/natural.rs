@@ -19,20 +19,16 @@ impl std::fmt::Display for Natural {
     }
 }
 impl Natural {
-    #[must_use]
     pub fn zero() -> Self {
         Self(0)
     }
-    #[must_use]
     pub fn unit() -> Self {
         Self(1)
     }
-    #[must_use]
     pub fn size(&self) -> usize {
         self.0
     }
     /// approximate the count as a float, for drawing
-    #[must_use]
     pub fn to_f32(self) -> f32 {
         self.0 as f32
     }

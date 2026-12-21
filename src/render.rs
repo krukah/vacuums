@@ -9,8 +9,11 @@ pub trait Segment {
     fn scale(&self) -> f32;
     fn stroke(&self) -> f32;
 
-    /// color by scale (blue to red), at the canvas size
-    fn line(&self) -> Line {
+    /// color by scale (blue to red), at the canvas size; by value so `.map(T::line)` fits an owned stream
+    fn line(self) -> Line
+    where
+        Self: Sized,
+    {
         let scale = self.scale().clamp(0.0, 1.0);
         let r = scale * 100.0;
         let b = (1.0 - scale) * 100.0;
