@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  lint:
+    name: Format & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # The shared house style (github:krukah/lint, pinned by flake.lock): treefmt, the
+      # flake.lock hygiene check, and the Cargo.toml lint-table drift check.
+      - uses: cachix/install-nix-action@v31
+      - name: Check Flake
+        run: nix flake check -L
+      - name: Run House Lint
+        run: nix run .#lints -- --all
+
+  check:
+    name: Clippy & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Stable Rust
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Run Tests
+        run: cargo test

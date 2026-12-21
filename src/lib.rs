@@ -1,3 +1,4 @@
+pub mod canvas;
 pub mod expression;
 pub mod ladder;
 pub mod natural;

@@ -4,12 +4,12 @@ pub enum Ladder {
     Lower,
     Raise,
 }
-impl From<usize> for Ladder {
-    fn from(x: usize) -> Self {
+impl From<u64> for Ladder {
+    fn from(x: u64) -> Self {
         match x.count_ones() {
             0 => Self::Raise,
             1 => Self::Lower,
-            _ => panic!("invalid ladder value: {}", x),
+            _ => panic!("invalid ladder value: {x}"),
         }
     }
 }
