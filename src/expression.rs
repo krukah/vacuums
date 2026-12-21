@@ -49,11 +49,19 @@ impl From<(u64, usize)> for Expression {
 }
 /// helpful for debugging
 impl std::fmt::Display for Expression {
+    #[expect(clippy::identity_op, reason = "00 + pads width2 into a column with width1's 64 -")]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.is_empty() {
             write!(f, "{: >w$}", "", w = 64 - self.size())
         } else {
-            write!(f, "{: >width1$}{:0>width2$b}", "", self.bits(), width1 = 64 - self.size(), width2 = self.size())
+            write!(
+                f,
+                "{: >width1$}{:0>width2$b}",
+                "",
+                self.bits(),
+                width1 = 64 - self.size(),
+                width2 = 00 + self.size(),
+            )
         }
     }
 }
@@ -72,6 +80,7 @@ impl Expression {
     }
 
     /// calculate the expectation value recursively
+    #[must_use]
     pub fn expectation(self) -> Natural {
         if self.is_empty()
             || self.is_balanced().not()
@@ -91,10 +100,12 @@ impl Expression {
     }
 
     /// read the length
+    #[must_use]
     pub fn size(&self) -> usize {
         self.size
     }
     /// read the bits
+    #[must_use]
     pub fn bits(&self) -> u64 {
         self.bits
     }
@@ -135,6 +146,7 @@ impl Expression {
     /// split the expression into three parts,
     /// assuming there is a middle unit to extract
     /// eagerly
+    #[expect(clippy::identity_op, reason = "+ 0 and >> 0 line the right half up with the left half's + 2")]
     fn split(self) -> (Self, Self, Self) {
         const MASK: u64 = 0b11;
         const FLAG: u64 = 0b01;
@@ -147,10 +159,10 @@ impl Expression {
             .expect("there must be an instance of 01, from upstream assertion");
         let size_rght = i;
         let size_left = self.size() - i - 2;
-        let mask_rght = (1 << i) - 1;
+        let mask_rght = (1 << (i + 0)) - 1;
         let mask_left = (1 << (i + 2)) - 1;
         let mask_left = !mask_left;
-        let bits_rght = self.bits() & mask_rght;
+        let bits_rght = (self.bits() & mask_rght) >> 0;
         let bits_left = (self.bits() & mask_left) >> (i + 2);
         let left = Self::from((bits_left, size_left));
         let rght = Self::from((bits_rght, size_rght));
@@ -251,7 +263,7 @@ mod tests {
     fn test_from_str() {
         let expr = Expression::from("101");
         assert_eq!(expr.size(), 3);
-        assert_eq!(expr.bits, 0b101);
+        assert_eq!(expr.bits(), 0b101);
     }
 
     #[test]
