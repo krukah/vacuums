@@ -49,7 +49,6 @@ impl From<(u64, usize)> for Expression {
 }
 /// helpful for debugging
 impl std::fmt::Display for Expression {
-    #[expect(clippy::identity_op, reason = "00 + pads width2 into a column with width1's 64 -")]
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.is_empty() {
             write!(f, "{: >w$}", "", w = 64 - self.size())
@@ -146,7 +145,6 @@ impl Expression {
     /// split the expression into three parts,
     /// assuming there is a middle unit to extract
     /// eagerly
-    #[expect(clippy::identity_op, reason = "+ 0 and >> 0 line the right half up with the left half's + 2")]
     fn split(self) -> (Self, Self, Self) {
         const MASK: u64 = 0b11;
         const FLAG: u64 = 0b01;
