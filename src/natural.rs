@@ -25,9 +25,13 @@ impl Natural {
     pub fn unit() -> Self {
         Self(1)
     }
-    #[allow(dead_code)]
     pub fn size(&self) -> usize {
         self.0
+    }
+    /// approximate the count as a float, for drawing
+    #[expect(clippy::cast_precision_loss, reason = "a float approximation of the count is the point")]
+    pub fn to_f32(self) -> f32 {
+        self.0 as f32
     }
 }
 

@@ -1,13 +1,12 @@
-use vacuum::*;
+use std::io::Write;
+use vacuum::canvas::Canvas;
+use vacuum::expression::Expression;
 
-fn main() {
-    crate::render::draw(
-        crate::expression::Expression::default()
-            .into_iter()
-            .take(0xF000)
-            .map(|expr| (expr, expr.expectation().size()))
-            .inspect(|(expr, value)| println!("{} -> {:>16}", expr, value))
-            .map(|(expr, _)| expr),
-    )
-    .expect("picture to save");
+fn main() -> std::io::Result<()> {
+    let mut stdout = std::io::stdout().lock();
+    let exprs = Expression::all().take(0xF000).collect::<Vec<_>>();
+    for expr in &exprs {
+        writeln!(stdout, "{expr} -> {:>16}", expr.expectation().size())?;
+    }
+    Canvas::draw(exprs)
 }

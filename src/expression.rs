@@ -1,8 +1,6 @@
 use crate::ladder::Ladder;
 use crate::natural::Natural;
 use crate::pair::Pair;
-use crate::render::Segment;
-use std::ops::Add;
 use std::ops::Not;
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -15,8 +13,8 @@ pub struct Expression {
 impl From<Pair> for Expression {
     fn from(value: Pair) -> Self {
         match value {
-            Pair::ZeroOne => Self::from((1, 2)), // "01"
-            Pair::OneZero => Self::from((2, 2)), // "10"
+            Pair::ZeroOne => Self::from((0b01, 2)),
+            Pair::OneZero => Self::from((0b10, 2)),
         }
     }
 }
@@ -24,8 +22,8 @@ impl From<Pair> for Expression {
 impl From<Ladder> for Expression {
     fn from(value: Ladder) -> Self {
         match value {
-            Ladder::Lower => Self::from((1, 1)), // "1"
-            Ladder::Raise => Self::from((0, 1)), // "0"
+            Ladder::Lower => Self::from((0b1, 1)),
+            Ladder::Raise => Self::from((0b0, 1)),
         }
     }
 }
@@ -37,7 +35,7 @@ impl<'a> From<&'a str> for Expression {
             size: value.len(),
             bits: value
                 .chars()
-                .map(|c| c.to_digit(2).expect("bit") as u64)
+                .map(|c| u64::from(c.to_digit(2).expect("bit")))
                 .fold(0u64, |acc, bit| bit | (acc << 1)),
         }
     }
@@ -49,31 +47,13 @@ impl From<(u64, usize)> for Expression {
         Self { bits, size }
     }
 }
-/// lazily generate, only stopping when we hit numeric overflow
-impl Iterator for Expression {
-    type Item = Self;
-    fn next(&mut self) -> Option<Self::Item> {
-        if self.bits() < u64::MAX {
-            Some(std::mem::replace(self, self.increment()))
-        } else {
-            None
-        }
-    }
-}
 /// helpful for debugging
 impl std::fmt::Display for Expression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         if self.is_empty() {
             write!(f, "{: >w$}", "", w = 64 - self.size())
         } else {
-            write!(
-                f,
-                "{: >width1$}{:0>width2$b}",
-                "",
-                self.bits(),
-                width1 = 64 - self.size(),
-                width2 = 00 + self.size(),
-            )
+            write!(f, "{: >width1$}{:0>width2$b}", "", self.bits(), width1 = 64 - self.size(), width2 = self.size())
         }
     }
 }
@@ -85,17 +65,20 @@ impl std::ops::Mul for Expression {
     }
 }
 impl Expression {
+    /// lazily generate every expression in order, stopping at numeric overflow
+    pub fn all() -> impl Iterator<Item = Self> {
+        std::iter::successors(Some(Self::default()), |expr| Some(expr.increment()))
+            .take_while(|expr| expr.bits() < u64::MAX)
+    }
+
     /// calculate the expectation value recursively
     pub fn expectation(self) -> Natural {
-        if self.is_empty() {
-            Natural::zero()
-        } else if self.is_balanced().not() {
-            Natural::zero()
-        } else if self.prefix() == Ladder::Lower {
-            Natural::zero()
-        } else if self.suffix() == Ladder::Raise {
-            Natural::zero()
-        } else if self == Self::from(Pair::OneZero) {
+        if self.is_empty()
+            || self.is_balanced().not()
+            || self.prefix() == Ladder::Lower
+            || self.suffix() == Ladder::Raise
+            || self == Self::from(Pair::OneZero)
+        {
             Natural::zero()
         } else if self == Self::from(Pair::ZeroOne) {
             Natural::unit()
@@ -130,21 +113,21 @@ impl Expression {
     fn suffix(&self) -> Ladder {
         assert!(self.is_empty().not());
         let lsb = self.bits() & 1;
-        Ladder::from(lsb as usize)
+        Ladder::from(lsb)
     }
 
     /// extract the leftmost digit after the skip
     fn prefix(&self) -> Ladder {
         assert!(self.is_empty().not());
         let msb = self.bits() & (1 << (self.size() - 1));
-        Ladder::from(msb as usize)
+        Ladder::from(msb)
     }
 
     /// concatenate
     fn concatenate(a: Self, b: Self) -> Self {
         assert!(a.size() + b.size() <= 64);
         Self {
-            bits: a.bits() << b.size() | b.bits(),
+            bits: (a.bits() << b.size()) | b.bits(),
             size: a.size() + b.size(),
         }
     }
@@ -164,10 +147,10 @@ impl Expression {
             .expect("there must be an instance of 01, from upstream assertion");
         let size_rght = i;
         let size_left = self.size() - i - 2;
-        let mask_rght = (1 << (i + 0)) - 1;
+        let mask_rght = (1 << i) - 1;
         let mask_left = (1 << (i + 2)) - 1;
         let mask_left = !mask_left;
-        let bits_rght = (self.bits() & mask_rght) >> 0;
+        let bits_rght = self.bits() & mask_rght;
         let bits_left = (self.bits() & mask_left) >> (i + 2);
         let left = Self::from((bits_left, size_left));
         let rght = Self::from((bits_rght, size_rght));
@@ -181,10 +164,10 @@ impl Expression {
     fn increment(&self) -> Self {
         let bits = self.bits();
         let size = self.size();
-        if bits + 1 != (1 << size) {
-            Self::from((bits + 1, size)) // addition naturally increment bitstring
-        } else {
+        if bits + 1 == (1 << size) {
             Self::from((0, size + 2)) // inc by 2 since odd sizes have 0 expectation
+        } else {
+            Self::from((bits + 1, size)) // addition naturally increment bitstring
         }
     }
 }
@@ -215,22 +198,12 @@ mod tests {
 
     #[test]
     fn test_iteration() {
-        let mut iter = Expression::default().into_iter();
+        let mut iter = Expression::all();
         assert_eq!(iter.next().unwrap(), Expression::from(""));
-        // skip ! (iter.next().unwrap(), Expression::from("0"));
-        // skip ! (iter.next().unwrap(), Expression::from("1"));
         assert_eq!(iter.next().unwrap(), Expression::from("00"));
         assert_eq!(iter.next().unwrap(), Expression::from("01"));
         assert_eq!(iter.next().unwrap(), Expression::from("10"));
         assert_eq!(iter.next().unwrap(), Expression::from("11"));
-        // skip ! (iter.next().unwrap(), Expression::from("000"));
-        // skip ! (iter.next().unwrap(), Expression::from("001"));
-        // skip ! (iter.next().unwrap(), Expression::from("010"));
-        // skip ! (iter.next().unwrap(), Expression::from("011"));
-        // skip ! (iter.next().unwrap(), Expression::from("100"));
-        // skip ! (iter.next().unwrap(), Expression::from("101"));
-        // skip ! (iter.next().unwrap(), Expression::from("110"));
-        // skip ! (iter.next().unwrap(), Expression::from("111"));
         assert_eq!(iter.next().unwrap(), Expression::from("0000"));
         assert_eq!(iter.next().unwrap(), Expression::from("0001"));
         assert_eq!(iter.next().unwrap(), Expression::from("0010"));
@@ -258,8 +231,7 @@ mod tests {
 
     #[test]
     fn test_runaway_substitution_2() {
-        let expression =
-            Expression::from("0000000001101110111001111110010101110111100010000011010011111111");
+        let expression = Expression::from("0000000001101110111001111110010101110111100010000011010011111111");
         let expectation = Natural::zero();
         assert_eq!(expression.expectation(), expectation);
     }
