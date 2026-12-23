@@ -4,6 +4,7 @@ pub enum Ladder {
     Lower,
     Raise,
 }
+
 impl From<u64> for Ladder {
     fn from(x: u64) -> Self {
         match x.count_ones() {
@@ -13,22 +14,14 @@ impl From<u64> for Ladder {
         }
     }
 }
+
 impl std::ops::Not for Ladder {
     type Output = Self;
+
     fn not(self) -> Self::Output {
         match self {
             Self::Lower => Self::Raise,
             Self::Raise => Self::Lower,
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn test_ladder_not() {
-        assert_eq!(!Ladder::Lower, Ladder::Raise);
-        assert_eq!(!Ladder::Raise, Ladder::Lower);
     }
 }

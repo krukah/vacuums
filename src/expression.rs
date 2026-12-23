@@ -9,6 +9,7 @@ pub struct Expression {
     bits: u64,
     size: usize,
 }
+
 /// typesafe infallible Pair conversion
 impl From<Pair> for Expression {
     fn from(value: Pair) -> Self {
@@ -18,6 +19,7 @@ impl From<Pair> for Expression {
         }
     }
 }
+
 /// typesafe infallible Ladder conversion
 impl From<Ladder> for Expression {
     fn from(value: Ladder) -> Self {
@@ -27,9 +29,10 @@ impl From<Ladder> for Expression {
         }
     }
 }
+
 /// not typesafe, fallile, string conversion. only use at compile time.
-impl<'a> From<&'a str> for Expression {
-    fn from(value: &'a str) -> Self {
+impl<'bits> From<&'bits str> for Expression {
+    fn from(value: &'bits str) -> Self {
         assert!(value.len() <= 64);
         Self {
             size: value.len(),
@@ -40,6 +43,7 @@ impl<'a> From<&'a str> for Expression {
         }
     }
 }
+
 /// typesafe infallible bit-map conversion
 impl From<(u64, usize)> for Expression {
     fn from((bits, size): (u64, usize)) -> Self {
@@ -47,6 +51,7 @@ impl From<(u64, usize)> for Expression {
         Self { bits, size }
     }
 }
+
 /// helpful for debugging
 impl std::fmt::Display for Expression {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -64,13 +69,16 @@ impl std::fmt::Display for Expression {
         }
     }
 }
+
 /// concatenation
 impl std::ops::Mul for Expression {
     type Output = Self;
+
     fn mul(self, rhs: Self) -> Self::Output {
         Self::concatenate(self, rhs)
     }
 }
+
 impl Expression {
     /// lazily generate every expression in order, stopping at numeric overflow
     pub fn all() -> impl Iterator<Item = Self> {
@@ -101,6 +109,7 @@ impl Expression {
     pub fn size(&self) -> usize {
         self.size
     }
+
     /// read the bits
     pub fn bits(&self) -> u64 {
         self.bits
@@ -142,7 +151,7 @@ impl Expression {
     /// split the expression into three parts,
     /// assuming there is a middle unit to extract
     /// eagerly
-    fn split(self) -> (Self, Self, Self) {
+    pub(super) fn split(self) -> (Self, Self, Self) {
         const MASK: u64 = 0b11;
         const FLAG: u64 = 0b01;
         let i = (0u64..)
@@ -176,104 +185,5 @@ impl Expression {
         } else {
             Self::from((bits + 1, size)) // addition naturally increment bitstring
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_2_char_expressions() {
-        assert_eq!(Expression::from("01").expectation(), Natural::unit()); // non-zero
-        assert_eq!(Expression::from("10").expectation(), Natural::zero());
-        assert_eq!(Expression::from("00").expectation(), Natural::zero());
-        assert_eq!(Expression::from("11").expectation(), Natural::zero());
-    }
-
-    #[test]
-    fn test_3_char_expressions() {
-        assert_eq!(Expression::from("000").expectation(), Natural::zero());
-        assert_eq!(Expression::from("001").expectation(), Natural::zero());
-        assert_eq!(Expression::from("010").expectation(), Natural::zero());
-        assert_eq!(Expression::from("011").expectation(), Natural::zero());
-        assert_eq!(Expression::from("100").expectation(), Natural::zero());
-        assert_eq!(Expression::from("101").expectation(), Natural::zero());
-        assert_eq!(Expression::from("110").expectation(), Natural::zero());
-        assert_eq!(Expression::from("111").expectation(), Natural::zero());
-    }
-
-    #[test]
-    fn test_iteration() {
-        let mut iter = Expression::all();
-        assert_eq!(iter.next().unwrap(), Expression::from(""));
-        assert_eq!(iter.next().unwrap(), Expression::from("00"));
-        assert_eq!(iter.next().unwrap(), Expression::from("01"));
-        assert_eq!(iter.next().unwrap(), Expression::from("10"));
-        assert_eq!(iter.next().unwrap(), Expression::from("11"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0000"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0001"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0010"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0011"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0100"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0101"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0110"));
-        assert_eq!(iter.next().unwrap(), Expression::from("0111"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1000"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1001"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1010"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1011"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1100"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1101"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1110"));
-        assert_eq!(iter.next().unwrap(), Expression::from("1111"));
-    }
-
-    #[test]
-    fn test_runaway_substitution_1() {
-        let expression = Expression::from("00011110100001111100101101101111");
-        let expectation = Natural::zero();
-        assert_eq!(expression.expectation(), expectation);
-    }
-
-    #[test]
-    fn test_runaway_substitution_2() {
-        let expression = Expression::from("0000000001101110111001111110010101110111100010000011010011111111");
-        let expectation = Natural::zero();
-        assert_eq!(expression.expectation(), expectation);
-    }
-
-    #[test]
-    fn test_8_char_expressions() {
-        let expression = Expression::from("00100111");
-        let expectation = Natural::from(12);
-        assert_eq!(expression.expectation(), expectation);
-
-        let expression = Expression::from("01001101");
-        let expectation = Natural::from(2);
-        assert_eq!(expression.expectation(), expectation);
-    }
-
-    #[test]
-    fn test_from_str() {
-        let expr = Expression::from("101");
-        assert_eq!(expr.size(), 3);
-        assert_eq!(expr.bits(), 0b101);
-    }
-
-    #[test]
-    fn test_concatenation() {
-        let a = Expression::from("010");
-        let b = Expression::from("100");
-        let c = Expression::from("010100");
-        assert_eq!(a * b, c);
-    }
-
-    #[test]
-    fn test_split() {
-        let (left, unit, rght) = Expression::from("110100").split();
-        assert_eq!(left, Expression::from("11"));
-        assert_eq!(unit, Expression::from("10"));
-        assert_eq!(rght, Expression::from("00"));
     }
 }

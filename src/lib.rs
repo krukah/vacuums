@@ -4,3 +4,6 @@ pub mod ladder;
 pub mod natural;
 pub mod pair;
 pub mod render;
+
+#[cfg(test)]
+mod tests;
